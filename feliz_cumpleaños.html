@@ -1,0 +1,418 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Feliz Cumpleaños Profesor Polk Vernaza</title>
+  <style>
+    /* Reset y estilo base */
+    html, body { height: 100%; margin: 0; }
+    body {
+      font-family: Arial, Helvetica, sans-serif;
+      background: linear-gradient(135deg, #0b1226 0%, #08102a 50%, #1b1630 100%);
+      color: white;
+      overflow: hidden; /* evitamos scroll por los canvas */
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+
+    /* Contenedor central con la dedicatoria */
+    .card {
+      position: relative; /* por encima del canvas */
+      z-index: 20;
+      background: rgba(255,255,255,0.06);
+      border-radius: 16px;
+      padding: 28px 36px;
+      max-width: 720px;
+      text-align: center;
+      box-shadow: 0 8px 30px rgba(0,0,0,0.6);
+      backdrop-filter: blur(6px);
+    }
+    h1 { margin: 0 0 8px; font-size: 36px; }
+    .birthday-img {
+      display: block;
+      margin: 16px auto 8px;
+      width: min(200px, 80%);
+      height: auto;
+      border-radius: 50%;
+      border: 1px solid #0557a4;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      object-fit: cover;
+    }
+    
+    /* Reflejo eliminado: la clase .birthday-reflection fue removida */
+    p { margin: 8px 0; font-size: 18px; }
+    .btn-thanks {
+      display: inline-block;
+      margin: 12px auto 6px;
+      padding: 10px 18px;
+      background: linear-gradient(180deg,#ffd54a,#ffb300);
+      color: #111;
+      font-weight: 700;
+      border: none;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+      transition: transform .12s ease, box-shadow .12s ease;
+    }
+    .btn-thanks:active { transform: translateY(1px) scale(0.995); }
+
+    /* Modal pequeño que simula una 'pantalla' con reflejo sutil */
+    .modal {
+      position: fixed;
+      inset: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      z-index: 60;
+    }
+    .modal.show { display: flex; }
+    .modal-backdrop { position: absolute; inset: 0; background: rgba(0,0,0,0.6); }
+    .modal-card {
+      position: relative;
+      width: min(340px, 90%);
+      background: linear-gradient(180deg,#111317,#15151b);
+      color: #fff;
+      border-radius: 14px;
+      padding: 16px 18px;
+      box-shadow: 0 20px 50px rgba(0,0,0,0.7);
+      border: 4px solid #000;
+      z-index: 62;
+      text-align: center;
+    }
+    .modal-card h2 { margin: 6px 0 2px; font-size: 18px; }
+    .modal-card p { margin: 0; opacity: 0.9; }
+    .modal-close {
+      position: absolute;
+      right: 8px;
+      top: 6px;
+      background: transparent;
+      border: none;
+      color: #ddd;
+      font-size: 20px;
+      cursor: pointer;
+      padding: 6px;
+    }
+    /* Reflejo sutil debajo de la 'pantalla' */
+    .modal-card::after{
+      content: "";
+      display:block;
+      width: 70%;
+      height: 18px;
+      margin: 12px auto 0;
+      border-radius: 50%;
+      transform: scaleY(-1);
+      background: linear-gradient(to bottom, rgba(255,255,255,0.12), rgba(255,255,255,0));
+      opacity: 0.18;
+      filter: blur(4px);
+    }
+
+    /* Los canvas están en full screen detrás */
+    canvas {
+      position: fixed;
+      left: 0;
+      top: 0;
+      width: 100%;
+      height: 100%;
+      z-index: 0;
+      pointer-events: none; /* permiten click a elementos encima */
+    }
+
+    /* Nota pequeña */
+    .note { margin-top: 12px; font-size: 13px; opacity: 0.85; }
+
+    @media (max-width: 600px) {
+      .card { padding: 20px; margin: 16px; }
+      h1 { font-size: 28px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Dos canvas: uno para estrellas, otro para fuegos artificiales -->
+  <canvas id="stars"></canvas>
+  <canvas id="fireworks"></canvas>
+
+  <div class="card">
+    <h1>🎂¡Feliz Cumpleaños Profesor Polk Vernaza!🥳</h1>
+    <img id="birthday-photo" src="polk.png" class="birthday-img" />
+    <p>🥂Gracias por su dedicación (tortura😩) y porque con su guía muchos aprendimos a valorar la carrera.💡</p>
+    <button id="thanks-btn" class="btn-thanks">No presione aqui 👀</button>
+    <p><strong>🎉Le deseamos que su día esté lleno de alegría y momentos brillantes a nombre de 3ro DS.🥳
+        🎉bendiciones😊
+    </strong></p>
+    
+    <div class="note"></div>
+  </div>
+
+  <!-- Modal/pantalla pequeña -->
+  <div id="thanks-modal" class="modal" aria-hidden="true" role="dialog" aria-labelledby="modal-title">
+    <div class="modal-backdrop" data-close></div>
+    <div class="modal-card" role="document">
+      <button class="modal-close" aria-label="Cerrar" data-close>&times;</button>
+      <h2 id="modal-title">Nos debe un punto 😈</h2>
+      <p> Se lo advertí 😂 Gracias por todo 🥳</p>
+    </div>
+  </div>
+
+  <!-- Script principal: aquí está la lógica. Si prefieres, copia todo esto a un archivo separado llamado "efectos.js" y enlázalo con <script src="efectos.js"></script> -->
+  <script>
+  /* ------------------------------
+     Configuración y utilidades
+     ------------------------------*/
+  const starsCanvas = document.getElementById('stars');
+  const fwCanvas = document.getElementById('fireworks');
+  const sCtx = starsCanvas.getContext('2d');
+  const fwCtx = fwCanvas.getContext('2d');
+
+  let w = starsCanvas.width = fwCanvas.width = innerWidth;
+  let h = starsCanvas.height = fwCanvas.height = innerHeight;
+
+  // Escucha resize para ajustar canvas
+  addEventListener('resize', () => {
+    w = starsCanvas.width = fwCanvas.width = innerWidth;
+    h = starsCanvas.height = fwCanvas.height = innerHeight;
+    initStars();
+  });
+
+  /* ------------------------------
+     Estrellas parpadeantes (fondo)
+     ------------------------------*/
+  const stars = [];
+  const STAR_COUNT = Math.floor((w * h) / 6000); // ajusta densidad según pantalla
+
+  function rand(min, max){ return Math.random() * (max - min) + min; }
+
+  function initStars(){
+    stars.length = 0;
+    const count = Math.max(80, Math.floor((w * h) / 9000));
+    for(let i=0;i<count;i++){
+      stars.push({
+        x: Math.random() * w,
+        y: Math.random() * h,
+        r: Math.random() * 1.6 + 0.3,
+        alpha: Math.random(),
+        dAlpha: rand(0.002,0.01),
+        phase: Math.random() * Math.PI * 2
+      });
+    }
+  }
+
+  function drawStars(){
+    sCtx.clearRect(0,0,w,h);
+    // un leve gradiente para dar profundidad
+    const g = sCtx.createLinearGradient(0,0,0,h);
+    g.addColorStop(0,'rgba(10,12,30,0.25)');
+    g.addColorStop(1,'rgba(8,10,20,0.6)');
+    sCtx.fillStyle = g;
+    sCtx.fillRect(0,0,w,h);
+
+    for(const st of stars){
+      // ciclo de parpadeo con seno para suavidad
+      st.phase += st.dAlpha;
+      const a = 0.4 + 0.6 * (0.5 + 0.5 * Math.sin(st.phase));
+      sCtx.beginPath();
+      sCtx.globalAlpha = a * st.alpha;
+      sCtx.arc(st.x, st.y, st.r, 0, Math.PI*2);
+      sCtx.fillStyle = 'white';
+      sCtx.fill();
+    }
+    sCtx.globalAlpha = 1;
+  }
+
+  /* ------------------------------
+     Fuegos artificiales
+     ------------------------------*/
+  const fireworks = []; // cohetes que suben
+  const particles = []; // partículas explotadas
+
+  class Firework {
+    constructor(x, y, targetY){
+      this.x = x; this.y = h; // empieza abajo
+      this.targetY = targetY || rand(h*0.2, h*0.5);
+      this.speed = rand(6, 10);
+      this.angle = Math.atan2(this.targetY - this.y, x - this.x);
+      this.vx = Math.cos(this.angle) * (rand(6,10));
+      this.vy = Math.sin(this.angle) * (rand(6,10));
+      this.color = `hsl(${rand(0,360)}, 100%, 60%)`;
+      this.size = 3;
+      this.trail = [];
+    }
+    update(){
+      // trail
+      this.trail.push({x:this.x, y:this.y});
+      if(this.trail.length>8) this.trail.shift();
+
+      // movimiento
+      this.x += this.vx;
+      this.y += this.vy;
+      // gravedad (inversa porque vy hacia arriba es negativo si targetY < h)
+      this.vy += 0.12;
+
+      // cuando alcanza targetY explota
+      if(this.y <= this.targetY || this.vy >= 0){
+        explode(this.x, this.y, this.color);
+        return true; // indica que debe eliminarse
+      }
+      return false;
+    }
+    draw(ctx){
+      ctx.save();
+      ctx.beginPath();
+      // trail
+      for(let i=0;i<this.trail.length;i++){
+        const t = this.trail[i];
+        const p = (i+1)/this.trail.length;
+        ctx.globalAlpha = p*0.6;
+        ctx.fillStyle = this.color;
+        ctx.fillRect(t.x, t.y, 2, 2);
+      }
+      ctx.globalAlpha = 1;
+      ctx.fillStyle = this.color;
+      ctx.beginPath();
+      ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  class Particle {
+    constructor(x,y,color){
+      this.x=x; this.y=y;
+      const angle = rand(0, Math.PI*2);
+      const speed = rand(1,6);
+      this.vx = Math.cos(angle) * speed;
+      this.vy = Math.sin(angle) * speed;
+      this.life = Math.floor(rand(40,120));
+      this.remaining = this.life;
+      this.color = color;
+      this.size = rand(1,3);
+      this.alpha = 1;
+      this.decay = rand(0.008, 0.02);
+      this.wind = rand(-0.02, 0.04);
+    }
+    update(){
+      this.vx += this.wind * 0.3;
+      this.vy += 0.06; // gravedad lenta
+      this.x += this.vx;
+      this.y += this.vy;
+      this.remaining--;
+      this.alpha -= this.decay;
+      if(this.alpha<0) this.alpha = 0;
+      return this.remaining <= 0 || this.alpha <= 0;
+    }
+    draw(ctx){
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.beginPath();
+      ctx.globalAlpha = this.alpha;
+      // efecto brillo: sombra y glow
+      ctx.fillStyle = this.color;
+      ctx.shadowColor = this.color;
+      ctx.shadowBlur = 8;
+      ctx.arc(this.x, this.y, this.size, 0, Math.PI*2);
+      ctx.fill();
+      ctx.restore();
+    }
+  }
+
+  function explode(x,y,color){
+    const count = Math.floor(rand(30, 80));
+    for(let i=0;i<count;i++){
+      particles.push(new Particle(x,y,color));
+    }
+  }
+
+  // Generar fuegos artificiales automáticos cada cierto tiempo
+  let autoLaunchTimer = 0;
+  function launchRandomFirework(){
+    const x = rand(80, w-80);
+    const fw = new Firework(x, h, rand(h*0.12, h*0.45));
+    fireworks.push(fw);
+  }
+
+  // Interacción: click para lanzar
+  addEventListener('click', (e) => {
+    const x = e.clientX;
+    const fw = new Firework(x, h, rand(h*0.12, h*0.45));
+    fireworks.push(fw);
+  });
+
+  // Animación principal
+  function animate(){
+    requestAnimationFrame(animate);
+
+    // fondo transparente para permitir mezcla de luces
+    fwCtx.clearRect(0,0,w,h);
+
+    // dibuja y actualiza cohetes
+    for(let i = fireworks.length-1; i>=0; i--){
+      const f = fireworks[i];
+      const dead = f.update();
+      f.draw(fwCtx);
+      if(dead) fireworks.splice(i,1);
+    }
+
+    // partículas
+    for(let i = particles.length-1; i>=0; i--){
+      const p = particles[i];
+      const finished = p.update();
+      p.draw(fwCtx);
+      if(finished) particles.splice(i,1);
+    }
+
+    // auto launch
+    autoLaunchTimer++;
+    if(autoLaunchTimer > 80){ // cada ~80 frames
+      if(Math.random() < 0.9) launchRandomFirework();
+      autoLaunchTimer = 0;
+    }
+  }
+
+  // Inicia todo
+  initStars();
+  drawStars();
+  animate();
+
+  // Animación de las estrellas por separado para mejor control de FPS
+  setInterval(drawStars, 70);
+
+  // Opcional: pequeño efecto de parpadeo de la página
+  (function floatingLight(){
+    // crea ocasionalmente pequeños destellos al azar
+    if(Math.random() < 0.12){
+      const x = rand(0,w);
+      const y = rand(0,h*0.6);
+      const col = ['#ffffff','#fff8cc','#cfe7ff'][Math.floor(rand(0,3))];
+      for(let i=0;i<6;i++) particles.push(new Particle(x,y,col));
+    }
+    setTimeout(floatingLight, rand(800,2000));
+  })();
+
+  </script>
+  <script>
+  (function(){
+    const btn = document.getElementById('thanks-btn');
+    const modal = document.getElementById('thanks-modal');
+    if(!modal) return;
+    const closeEls = modal.querySelectorAll('[data-close]');
+
+    function openModal(){
+      modal.classList.add('show');
+      modal.setAttribute('aria-hidden','false');
+      document.body.style.overflow = 'hidden';
+    }
+    function closeModal(){
+      modal.classList.remove('show');
+      modal.setAttribute('aria-hidden','true');
+      document.body.style.overflow = '';
+    }
+
+    if(btn) btn.addEventListener('click', openModal);
+    closeEls.forEach(el => el.addEventListener('click', closeModal));
+    // cerrar con Escape
+    document.addEventListener('keydown', (e) => { if(e.key === 'Escape') closeModal(); });
+  })();
+  </script>
+</body>
+</html>
